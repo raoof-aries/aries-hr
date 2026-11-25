@@ -289,29 +289,6 @@ export default function Home() {
       shadowColor: "rgba(230, 137, 0, 0.16)",
     },
     {
-      id: "cpe",
-      title: "CPE",
-      description: "Watch training videos",
-      route: "/cpe",
-      icon: (
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polygon points="5 3 19 12 5 21 5 3"></polygon>
-        </svg>
-      ),
-      bgColor: "#E3F2FD",
-      iconColor: "#1976D2",
-      shadowColor: "rgba(25, 118, 210, 0.16)",
-    },
-    {
       id: "allowance",
       title: "Allowance",
       description: "See your allowance details",
