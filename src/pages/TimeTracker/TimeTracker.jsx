@@ -39,6 +39,7 @@ export default function TimeTracker() {
   );
   const [hasTaskLevelCompletionErrors, setHasTaskLevelCompletionErrors] =
     useState(false);
+  const [isCompleteAttemptError, setIsCompleteAttemptError] = useState(false);
   const wait = (duration) =>
     new Promise((resolve) => {
       setTimeout(resolve, duration);
@@ -62,6 +63,8 @@ export default function TimeTracker() {
         if (!isMounted) {
           return;
         }
+
+        setIsCompleteAttemptError(false);
 
         if (result.success) {
           setTasks(result.jobs);
@@ -114,6 +117,7 @@ export default function TimeTracker() {
     setCompleteStatus("idle");
     setCompleteMessage("");
     setHasTaskLevelCompletionErrors(false);
+    setIsCompleteAttemptError(false);
   }, [
     completeStatus,
     hasTaskLevelCompletionErrors,
@@ -131,6 +135,7 @@ export default function TimeTracker() {
 
     setCompleteStatus("error");
     setCompleteMessage(result.message || "Could not refresh tasks.");
+    setIsCompleteAttemptError(false);
   };
 
   const setTaskSaveState = (taskId, state) => {
@@ -156,18 +161,50 @@ export default function TimeTracker() {
       return "Time is required.";
     }
 
+    if (!`${task.outcome || ""}`.trim()) {
+      return "Outcome is required.";
+    }
+
     return "";
   };
 
   const handleComplete = () => {
     if (completeStatus === "loading" || isDiaryComplete) return;
+    if (isCompleteAttemptError) {
+      setCompleteStatus("idle");
+      setCompleteMessage("");
+      setIsCompleteAttemptError(false);
+    }
     setShowCompleteConfirmation(true);
+  };
+
+  const handleDismissCompleteError = () => {
+    setCompleteStatus("idle");
+    setCompleteMessage("");
+    setIsCompleteAttemptError(false);
   };
 
   const handleConfirmComplete = async () => {
     setShowCompleteConfirmation(false);
+
+    const tasksMissingOutcome = tasks.filter(
+      (task) => task.isSaved && !`${task.outcome || ""}`.trim(),
+    );
+
+    if (tasksMissingOutcome.length > 0) {
+      setCompleteStatus("error");
+      setCompleteMessage(
+        tasksMissingOutcome.length === 1
+          ? "1 task has no outcome. Add an outcome to every task before completing."
+          : `${tasksMissingOutcome.length} tasks have no outcome. Add an outcome to every task before completing.`,
+      );
+      setIsCompleteAttemptError(true);
+      return;
+    }
+
     setCompleteStatus("loading");
     setCompleteMessage("");
+    setIsCompleteAttemptError(false);
 
     const result = await completeTimeTrackerJobDiary(date);
 
@@ -183,6 +220,7 @@ export default function TimeTracker() {
     const taskErrors = mapTaskErrorsFromPayload(result.payload);
     setCompleteStatus("error");
     setCompleteMessage(result.message || "Failed to complete job diary.");
+    setIsCompleteAttemptError(true);
     setTaskErrorsByWorkreportId(taskErrors);
     setHasTaskLevelCompletionErrors(taskErrors.size > 0);
   };
@@ -221,8 +259,13 @@ export default function TimeTracker() {
       value: summaryMetrics?.jobCount || "0",
     },
     {
-      label: "Total Time",
-      value: summaryMetrics?.totalJob || "00:00",
+      label: summaryMetrics?.monthName
+        ? `${summaryMetrics.monthName} Total`
+        : "Monthly Total",
+      shortLabel: summaryMetrics?.monthName
+        ? `${summaryMetrics.monthName.slice(0, 3)} Total`
+        : "Month Total",
+      value: summaryMetrics?.monthlyTotal || "0",
     },
     {
       label: "Net Time",
@@ -443,6 +486,7 @@ export default function TimeTracker() {
               setCompleteMessage("");
               setTaskErrorsByWorkreportId(new Map());
               setHasTaskLevelCompletionErrors(false);
+              setIsCompleteAttemptError(false);
             }}
           />
         </div>
@@ -480,8 +524,37 @@ export default function TimeTracker() {
         </div>
       ) : null}
 
-      {!isLoading && completeStatus === "error" && (
+      {!isLoading && completeStatus === "error" && !isCompleteAttemptError && (
         <div className="timeTracker-notice is-error">{completeMessage}</div>
+      )}
+
+      {!isLoading && completeStatus === "error" && isCompleteAttemptError && (
+        <div className="timeTracker-completeErrorCard" role="alert">
+          <div className="timeTracker-completeErrorIcon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <div className="timeTracker-completeErrorBody">
+            <p className="timeTracker-completeErrorTitle">
+              Could not complete job diary
+            </p>
+            <p className="timeTracker-completeErrorText">{completeMessage}</p>
+          </div>
+          <button
+            type="button"
+            className="timeTracker-completeErrorDismiss"
+            onClick={handleDismissCompleteError}
+            aria-label="Dismiss error"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
       )}
 
       {!isLoading && completeStatus === "success" && !isSummaryMode && (
@@ -615,8 +688,22 @@ export default function TimeTracker() {
                   key={metric.label}
                   className="timeTracker-taskMetricCard"
                 >
-                  <span className="timeTracker-taskMetricLabel">
-                    {metric.label}
+                  <span
+                    className="timeTracker-taskMetricLabel"
+                    title={metric.label}
+                  >
+                    {metric.shortLabel ? (
+                      <>
+                        <span className="timeTracker-taskMetricLabelFull">
+                          {metric.label}
+                        </span>
+                        <span className="timeTracker-taskMetricLabelShort">
+                          {metric.shortLabel}
+                        </span>
+                      </>
+                    ) : (
+                      metric.label
+                    )}
                   </span>
                   <strong className="timeTracker-taskMetricValue">
                     {metric.value}
@@ -914,7 +1001,7 @@ export default function TimeTracker() {
                     />
 
                     <label className="timeTracker-fieldWide">
-                      <span className="timeTracker-fieldLabel">Outcome</span>
+                      <span className="timeTracker-fieldLabel">Outcome *</span>
                       <input
                         type="text"
                         className="timeTracker-input"
