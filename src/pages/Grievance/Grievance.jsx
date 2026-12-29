@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useAuth } from "../../context/AuthContext";
 import {
-  GRIEVANCE_TYPES,
+  getGrievanceTypes,
   getGrievances,
   submitGrievance,
 } from "../../services/grievanceService";
@@ -11,7 +10,6 @@ import {
   LuUpload,
   LuCircleCheck,
   LuCircleAlert,
-  LuShieldCheck,
   LuClock,
   LuX,
   LuChevronDown,
@@ -19,14 +17,18 @@ import {
   LuEye,
   LuCopy,
   LuCheck,
+  LuRefreshCw,
 } from "react-icons/lu";
 import "./Grievance.css";
 
 export default function Grievance() {
-  const { user, userName } = useAuth();
   const [activeTab, setActiveTab] = useState("submit"); // "submit" | "history"
   const [grievancesList, setGrievancesList] = useState([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [grievanceTypes, setGrievanceTypes] = useState([]);
+  const [isLoadingTypes, setIsLoadingTypes] = useState(false);
+  const [typesError, setTypesError] = useState("");
 
   // Form states
   const [selectedType, setSelectedType] = useState("");
@@ -46,16 +48,38 @@ export default function Grievance() {
   const fileInputRef = useRef(null);
 
   useEffect(() => {
+    loadGrievanceTypes();
     loadGrievancesHistory();
   }, []);
 
+  const loadGrievanceTypes = async () => {
+    setIsLoadingTypes(true);
+    setTypesError("");
+    try {
+      const result = await getGrievanceTypes();
+      setGrievanceTypes(result.data);
+      if (!result.success) setTypesError(result.message);
+    } catch (err) {
+      console.error("Failed to load grievance types:", err);
+      setTypesError("Unable to load grievance types.");
+    } finally {
+      setIsLoadingTypes(false);
+    }
+  };
+
   const loadGrievancesHistory = async () => {
     setIsLoadingHistory(true);
+    setHistoryError("");
     try {
-      const data = await getGrievances();
-      setGrievancesList(data);
+      const result = await getGrievances();
+      if (result.success) {
+        setGrievancesList(result.data);
+      } else {
+        setHistoryError(result.message);
+      }
     } catch (err) {
       console.error("Failed to load grievances history:", err);
+      setHistoryError("Unable to load your grievances.");
     } finally {
       setIsLoadingHistory(false);
     }
@@ -72,17 +96,12 @@ export default function Grievance() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setAttachedFile({
-        fileInstance: file,
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        dataUrl: reader.result,
-      });
-    };
-    reader.readAsDataURL(file);
+    setAttachedFile({
+      fileInstance: file,
+      name: file.name,
+      size: file.size,
+      type: file.type,
+    });
   };
 
   const handleFileInputChange = (e) => {
@@ -128,6 +147,11 @@ export default function Grievance() {
       return;
     }
 
+    if (!subject.trim()) {
+      setFormError("Please enter a subject for your grievance.");
+      return;
+    }
+
     if (!description.trim()) {
       setFormError("Please provide a detailed description of the issue.");
       return;
@@ -141,29 +165,27 @@ export default function Grievance() {
     setIsSubmitting(true);
 
     try {
-      // Simulate slight network roundtrip
-      await new Promise((resolve) => setTimeout(resolve, 800));
-
-      const authorName = userName || user?.name || "Employee";
       const result = await submitGrievance({
-        type: selectedType,
-        subject: subject.trim() || undefined,
-        description: description.trim(),
-        userName: authorName,
-        attachment: attachedFile,
+        typeId: selectedType,
+        subject: subject.trim(),
+        details: description.trim(),
+        attachment: attachedFile?.fileInstance || null,
       });
 
-      if (result.success) {
-        setSubmissionSuccess(result.data);
-        // Reset form
-        setSelectedType("");
-        setSubject("");
-        setDescription("");
-        setAttachedFile(null);
-        if (fileInputRef.current) fileInputRef.current.value = "";
-        // Refresh list
-        loadGrievancesHistory();
+      if (!result.success) {
+        setFormError(result.message);
+        return;
       }
+
+      setSubmissionSuccess({ refNo: result.refNo, message: result.message });
+      // Reset form
+      setSelectedType("");
+      setSubject("");
+      setDescription("");
+      setAttachedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      // Refresh list
+      loadGrievancesHistory();
     } catch (err) {
       console.error("Grievance submission error:", err);
       setFormError("An error occurred while submitting your grievance. Please try again.");
@@ -182,13 +204,13 @@ export default function Grievance() {
     setExpandedCardId((prev) => (prev === id ? null : id));
   };
 
-  const getStatusBadgeClass = (status) => {
-    switch (status) {
+  const getStatusBadgeClass = (tone) => {
+    switch (tone) {
       case "resolved":
         return "status-resolved";
+      case "rejected":
+        return "status-rejected";
       case "in_progress":
-        return "status-in-progress";
-      case "under_review":
         return "status-in-progress";
       default:
         return "status-submitted";
@@ -234,23 +256,27 @@ export default function Grievance() {
           </div>
           <h3 className="grievance-success-title">Grievance Submitted Successfully</h3>
           <p className="grievance-success-text">
-            Your grievance has been logged securely with HR. You can track updates and HR responses anytime in the "My Grievances" tab.
+            {submissionSuccess.message ||
+              "Your grievance has been logged securely with HR."}{" "}
+            You can track its status anytime in the "History" tab.
           </p>
-          <div className="grievance-ticket-box">
-            <div className="grievance-ticket-meta">
-              <span className="grievance-ticket-label">Tracking Reference:</span>
-              <strong className="grievance-ticket-val">{submissionSuccess.id}</strong>
+          {submissionSuccess.refNo && (
+            <div className="grievance-ticket-box">
+              <div className="grievance-ticket-meta">
+                <span className="grievance-ticket-label">Tracking Reference:</span>
+                <strong className="grievance-ticket-val">{submissionSuccess.refNo}</strong>
+              </div>
+              <button
+                type="button"
+                className="grievance-copy-btn"
+                onClick={() => handleCopyTicketId(submissionSuccess.refNo)}
+                title="Copy Reference Code"
+              >
+                {copiedId ? <LuCheck size={16} /> : <LuCopy size={16} />}
+                <span>{copiedId ? "Copied" : "Copy"}</span>
+              </button>
             </div>
-            <button
-              type="button"
-              className="grievance-copy-btn"
-              onClick={() => handleCopyTicketId(submissionSuccess.id)}
-              title="Copy Reference Code"
-            >
-              {copiedId ? <LuCheck size={16} /> : <LuCopy size={16} />}
-              <span>{copiedId ? "Copied" : "Copy"}</span>
-            </button>
-          </div>
+          )}
           <div className="grievance-success-actions">
             <button
               type="button"
@@ -302,13 +328,14 @@ export default function Grievance() {
                   if (formError) setFormError("");
                 }}
                 required
+                disabled={isLoadingTypes}
               >
                 <option value="" disabled>
-                  -- Select Grievance Category --
+                  {isLoadingTypes ? "Loading categories..." : "-- Select Grievance Category --"}
                 </option>
-                {GRIEVANCE_TYPES.map((type) => (
-                  <option key={type.value} value={type.value}>
-                    {type.label}
+                {grievanceTypes.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
                   </option>
                 ))}
               </select>
@@ -316,12 +343,20 @@ export default function Grievance() {
                 <LuChevronDown size={18} />
               </span>
             </div>
+            {typesError && (
+              <p className="grievance-file-error">
+                {typesError}{" "}
+                <button type="button" className="grievance-inline-retry" onClick={loadGrievanceTypes}>
+                  Retry
+                </button>
+              </p>
+            )}
           </div>
 
           {/* 2. Optional Subject / Brief Line */}
           <div className="grievance-field-group">
             <label htmlFor="grievance-subject-input" className="grievance-label">
-              Subject / Brief Summary <span className="grievance-opt">(Optional)</span>
+              Subject / Brief Summary <span className="grievance-req">*</span>
             </label>
             <input
               id="grievance-subject-input"
@@ -330,7 +365,11 @@ export default function Grievance() {
               placeholder="e.g. AC cooling issue in 3rd floor office"
               value={subject}
               maxLength={120}
-              onChange={(e) => setSubject(e.target.value)}
+              onChange={(e) => {
+                setSubject(e.target.value);
+                if (formError) setFormError("");
+              }}
+              required
             />
           </div>
 
@@ -447,6 +486,22 @@ export default function Grievance() {
               <div className="grievance-btn-spinner" />
               <p>Loading grievances...</p>
             </div>
+          ) : historyError ? (
+            <div className="grievance-empty-state">
+              <div className="grievance-empty-icon">
+                <LuCircleAlert size={32} />
+              </div>
+              <h4>Couldn't Load Grievances</h4>
+              <p>{historyError}</p>
+              <button
+                type="button"
+                className="grievance-btn-primary"
+                onClick={loadGrievancesHistory}
+              >
+                <LuRefreshCw size={16} />
+                Try Again
+              </button>
+            </div>
           ) : grievancesList.length === 0 ? (
             <div className="grievance-empty-state">
               <div className="grievance-empty-icon">
@@ -476,12 +531,12 @@ export default function Grievance() {
                       onClick={() => toggleExpandCard(item.id)}
                     >
                       <div className="grievance-history-top-row">
-                        <span className="grievance-item-ticket">{item.id}</span>
+                        <span className="grievance-item-ticket">{item.refNo}</span>
                         <div className="grievance-item-badges">
                           <span
-                            className={`grievance-status-badge ${getStatusBadgeClass(item.status)}`}
+                            className={`grievance-status-badge ${getStatusBadgeClass(item.statusTone)}`}
                           >
-                            {item.statusLabel || item.status}
+                            {item.statusName}
                           </span>
                         </div>
                       </div>
@@ -489,9 +544,13 @@ export default function Grievance() {
                       <h4 className="grievance-item-subject">{item.subject}</h4>
 
                       <div className="grievance-item-meta-row">
-                        <span className="grievance-item-type">{item.typeLabel}</span>
-                        <span className="grievance-item-dot">•</span>
-                        <span className="grievance-item-date">{item.submittedAt}</span>
+                        <span className="grievance-item-type">{item.typeName}</span>
+                        {item.raisedAt && (
+                          <>
+                            <span className="grievance-item-dot">•</span>
+                            <span className="grievance-item-date">{item.raisedAt}</span>
+                          </>
+                        )}
                         {item.attachment && (
                           <>
                             <span className="grievance-item-dot">•</span>
@@ -513,18 +572,29 @@ export default function Grievance() {
                     {isExpanded && (
                       <div className="grievance-history-body">
                         <div className="grievance-body-section">
-                          <span className="grievance-body-heading">Description</span>
-                          <p className="grievance-body-text">{item.description}</p>
+                          <span className="grievance-body-heading">Details</span>
+                          <p className="grievance-body-text">{item.details || "—"}</p>
                         </div>
 
                         {item.attachment && (
                           <div className="grievance-body-section">
                             <span className="grievance-body-heading">Attachment</span>
-                            <div className="grievance-history-attachment-pill">
-                              <LuPaperclip size={14} />
-                              <span className="attach-name">{item.attachment.name}</span>
-                              <span className="attach-size">({item.attachment.size})</span>
-                            </div>
+                            {item.attachment.url ? (
+                              <a
+                                className="grievance-history-attachment-pill"
+                                href={item.attachment.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <LuPaperclip size={14} />
+                                <span className="attach-name">{item.attachment.name}</span>
+                              </a>
+                            ) : (
+                              <div className="grievance-history-attachment-pill">
+                                <LuPaperclip size={14} />
+                                <span className="attach-name">{item.attachment.name}</span>
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -532,30 +602,27 @@ export default function Grievance() {
                           <span className="grievance-body-heading">Submission Details</span>
                           <div className="grievance-meta-grid">
                             <div className="grievance-meta-cell">
-                              <span>Submitted By:</span>
-                              <strong>{item.submittedBy}</strong>
+                              <span>Raised On:</span>
+                              <strong>{item.raisedAt || "—"}</strong>
                             </div>
                             <div className="grievance-meta-cell">
-                              <span>Date & Time:</span>
-                              <strong>{item.submittedAt}</strong>
+                              <span>Status:</span>
+                              <strong>{item.statusName}</strong>
                             </div>
-                          </div>
-                        </div>
-
-                        {item.adminResponse && (
-                          <div className="grievance-admin-response-box">
-                            <div className="grievance-admin-response-header">
-                              <LuShieldCheck size={16} />
-                              <span>HR / Admin Feedback</span>
-                            </div>
-                            <p className="grievance-admin-response-text">{item.adminResponse}</p>
-                            {item.updatedAt && (
-                              <span className="grievance-admin-response-date">
-                                Updated on {item.updatedAt}
-                              </span>
+                            {item.severity && (
+                              <div className="grievance-meta-cell">
+                                <span>Severity:</span>
+                                <strong className="grievance-capitalize">{item.severity}</strong>
+                              </div>
+                            )}
+                            {item.closedAt && (
+                              <div className="grievance-meta-cell">
+                                <span>Closed On:</span>
+                                <strong>{item.closedAt}</strong>
+                              </div>
                             )}
                           </div>
-                        )}
+                        </div>
                       </div>
                     )}
                   </div>

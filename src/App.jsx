@@ -9,6 +9,7 @@ import SalarySlip from "./pages/SalarySlip/SalarySlip";
 import IncentiveSlip from "./pages/IncentiveSlip/IncentiveSlip";
 import EffismLite from "./pages/EffismLite/EffismLite";
 import FeatureUnderDevelopment from "./pages/FeatureUnderDevelopment/FeatureUnderDevelopment";
+import Grievance from "./pages/Grievance/Grievance";
 import EffismLocking from "./pages/EffismLocking/EffismLocking";
 import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
 import Layout from "./components/Layout/Layout";
@@ -309,7 +310,7 @@ function AppRoutes() {
         path="/grievance"
         element={
           <ProtectedAppRoute>
-            <FeatureUnderDevelopment />
+            <Grievance />
           </ProtectedAppRoute>
         }
       />

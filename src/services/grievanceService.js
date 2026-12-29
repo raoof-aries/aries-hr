@@ -1,146 +1,150 @@
 // Grievance / Complaint Box Service
-// Handles grievance types, submission storage, and status tracking with localStorage persistence
+// API actions: listGrievanceType, addGrievance, listGrievances
 
-const STORAGE_KEY_GRIEVANCES = "aries_hrms_grievances";
+import { getRuntimeConfig } from "../utils/runtimeConfig";
 
-export const GRIEVANCE_TYPES = [
-  { value: "workplace_environment", label: "Workplace Environment & Facilities" },
-  { value: "compensation_payroll", label: "Salary, Allowance & Compensation" },
-  { value: "harassment_conduct", label: "Harassment, Bias or Code of Conduct" },
-  { value: "management_supervision", label: "Management & Supervision" },
-  { value: "workload_schedule", label: "Workload, Overtime & Shift Scheduling" },
-  { value: "leave_attendance", label: "Leave, Attendance & Holiday Issues" },
-  { value: "policy_administration", label: "HR Policies & Administrative Support" },
-  { value: "it_tools_equipment", label: "IT Systems, Tools & Equipment" },
-  { value: "health_safety", label: "Health, Safety & Medical Facilities" },
-  { value: "other", label: "Other Workplace Issue" },
-];
+const TOKEN_STORAGE_KEY = "authToken";
 
-const INITIAL_GRIEVANCES = [
-  {
-    id: "GRV-2026-0041",
-    type: "workplace_environment",
-    typeLabel: "Workplace Environment & Facilities",
-    subject: "Air conditioning malfunction in 3rd Floor Engineering Bay",
-    description: "The main HVAC unit cooling the 3rd floor design office has been intermittently shutting down since Monday afternoon. The room temperature gets uncomfortably high during the peak afternoon hours.",
-    submittedBy: "Employee",
-    submittedAt: "2026-10-02 11:30:00",
-    status: "in_progress",
-    statusLabel: "In Progress",
-    attachment: {
-      name: "ac_temperature_photo.jpg",
-      size: "1.4 MB",
-      type: "image/jpeg"
-    },
-    adminResponse: "Maintenance team has scheduled technician inspection for tomorrow 10:00 AM.",
-    updatedAt: "2026-10-03 09:15:00"
-  },
-  {
-    id: "GRV-2026-0038",
-    type: "it_tools_equipment",
-    typeLabel: "IT Systems, Tools & Equipment",
-    subject: "CAD workstation multi-monitor display port adapter faulty",
-    description: "The secondary display output adapter on workstation WS-04 flickers and disconnects frequently when opening heavy 3D structural models.",
-    submittedBy: "Employee",
-    submittedAt: "2026-09-24 15:45:00",
-    status: "resolved",
-    statusLabel: "Resolved",
-    attachment: null,
-    adminResponse: "Replacement DisplayPort cable and adapter delivered by IT support.",
-    updatedAt: "2026-09-26 14:00:00"
+function getAuthHeaders() {
+  const authToken = localStorage.getItem(TOKEN_STORAGE_KEY) || "";
+  return authToken ? { Authorization: `Bearer ${authToken}` } : {};
+}
+
+function isSuccessfulPayload(payload) {
+  return payload?.status === true || payload?.status === "true";
+}
+
+async function callGrievanceApi(action, { method = "GET", body } = {}) {
+  const { apiBaseUrl } = await getRuntimeConfig();
+
+  if (!apiBaseUrl) {
+    return { success: false, message: "API base URL missing. Update runtime config." };
   }
-];
 
-function getStoredGrievances() {
-  const data = localStorage.getItem(STORAGE_KEY_GRIEVANCES);
-  if (data) {
+  let response = null;
+  let payload = null;
+
+  try {
+    response = await fetch(`${apiBaseUrl}?action=${action}`, {
+      method,
+      headers: getAuthHeaders(),
+      body,
+    });
+
     try {
-      return JSON.parse(data);
+      payload = await response.json();
     } catch {
-      // Fallback
+      payload = null;
     }
+  } catch (error) {
+    return {
+      success: false,
+      message: "Cannot reach the grievance service. Check your connection.",
+      details: error?.message || "",
+    };
   }
-  localStorage.setItem(STORAGE_KEY_GRIEVANCES, JSON.stringify(INITIAL_GRIEVANCES));
-  return INITIAL_GRIEVANCES;
+
+  if (!response.ok) {
+    return {
+      success: false,
+      message: payload?.message || `Grievance request failed (HTTP ${response.status}).`,
+      payload,
+    };
+  }
+
+  return {
+    success: isSuccessfulPayload(payload),
+    message: payload?.message || "",
+    payload,
+  };
 }
 
-function saveStoredGrievances(items) {
-  localStorage.setItem(STORAGE_KEY_GRIEVANCES, JSON.stringify(items));
+function getStatusTone(statusId, statusName) {
+  const name = `${statusName || ""}`.toLowerCase();
+
+  if (/(resolv|close|complet|done)/.test(name)) return "resolved";
+  if (/(reject|declin|cancel)/.test(name)) return "rejected";
+  if (/(progress|review|process|assign|open|hold)/.test(name)) return "in_progress";
+  if (Number(statusId) === 0 || name === "new") return "new";
+  return "in_progress";
 }
 
-export function getGrievanceCategories() {
-  return GRIEVANCE_TYPES;
+function mapApiGrievance(item, index) {
+  const statusName = `${item?.status_name ?? ""}`.trim() || "New";
+  const attachmentName = `${item?.attachment_name ?? ""}`.trim();
+  const attachmentUrl = `${item?.attachment_url ?? ""}`.trim();
+
+  return {
+    id: `${item?.id ?? `grievance-${index}`}`,
+    refNo: `${item?.ref_no ?? ""}`.trim() || `#${item?.id ?? index + 1}`,
+    typeId: item?.type_id ?? null,
+    typeName: `${item?.type_name ?? ""}`.trim() || "General",
+    subject: `${item?.subject ?? ""}`.trim() || "(No subject)",
+    details: `${item?.details ?? ""}`.trim(),
+    severity: `${item?.severity ?? ""}`.trim(),
+    statusId: item?.status_id ?? null,
+    statusName,
+    statusTone: getStatusTone(item?.status_id, statusName),
+    raisedAt: `${item?.raised_at ?? ""}`.trim(),
+    closedAt: `${item?.closed_at ?? ""}`.trim(),
+    attachment:
+      attachmentName || attachmentUrl
+        ? { name: attachmentName || "Attachment", url: attachmentUrl }
+        : null,
+  };
+}
+
+export async function getGrievanceTypes() {
+  const result = await callGrievanceApi("listGrievanceType");
+
+  if (!result.success) {
+    return { success: false, message: result.message || "Unable to load grievance types.", data: [] };
+  }
+
+  const list = Array.isArray(result.payload?.data) ? result.payload.data : [];
+  return {
+    success: true,
+    data: list
+      .map((type) => ({ id: `${type?.id ?? ""}`.trim(), name: `${type?.name ?? ""}`.trim() }))
+      .filter((type) => type.id && type.name),
+  };
 }
 
 export async function getGrievances() {
-  return getStoredGrievances();
+  const result = await callGrievanceApi("listGrievances");
+
+  if (!result.success) {
+    return { success: false, message: result.message || "Unable to load your grievances.", data: [] };
+  }
+
+  const list = Array.isArray(result.payload?.data) ? result.payload.data : [];
+  return { success: true, data: list.map(mapApiGrievance) };
 }
 
-export async function submitGrievance({
-  type,
-  subject,
-  description,
-  userName = "Employee",
-  attachment = null,
-}) {
-  const list = getStoredGrievances();
-  const nextNum = String(list.length + 42).padStart(4, "0");
-  const id = `GRV-2026-${nextNum}`;
+export async function submitGrievance({ typeId, subject, details, attachment = null }) {
+  const formData = new FormData();
+  formData.set("type", `${typeId}`);
+  formData.set("subject", `${subject || ""}`.trim());
+  formData.set("details", `${details || ""}`.trim());
+  if (attachment) {
+    formData.set("attachment", attachment, attachment.name);
+  }
 
-  const typeObj = GRIEVANCE_TYPES.find((t) => t.value === type);
-  const typeLabel = typeObj ? typeObj.label : "General Grievance";
+  const result = await callGrievanceApi("addGrievance", { method: "POST", body: formData });
 
-  const now = new Date();
-  const nowStr =
-    now.getFullYear() +
-    "-" +
-    String(now.getMonth() + 1).padStart(2, "0") +
-    "-" +
-    String(now.getDate()).padStart(2, "0") +
-    " " +
-    String(now.getHours()).padStart(2, "0") +
-    ":" +
-    String(now.getMinutes()).padStart(2, "0") +
-    ":" +
-    String(now.getSeconds()).padStart(2, "0");
+  if (!result.success) {
+    return { success: false, message: result.message || "Unable to submit your grievance." };
+  }
 
-  const newGrievance = {
-    id,
-    type,
-    typeLabel,
-    subject: subject?.trim() || `${typeLabel} Report`,
-    description: description.trim(),
-    submittedBy: userName,
-    submittedAt: nowStr,
-    status: "submitted",
-    statusLabel: "Submitted",
-    attachment: attachment
-      ? {
-          name: attachment.name,
-          size: formatFileSize(attachment.size),
-          type: attachment.type,
-          dataUrl: attachment.dataUrl || null,
-        }
-      : null,
-    adminResponse: null,
-    updatedAt: nowStr,
-  };
-
-  const updatedList = [newGrievance, ...list];
-  saveStoredGrievances(updatedList);
+  const data = result.payload?.data;
+  const record = Array.isArray(data) ? data[0] : data;
+  const refNo =
+    `${record?.ref_no ?? result.payload?.ref_no ?? ""}`.trim() ||
+    (record?.id ?? result.payload?.id ? `GRV-${String(record?.id ?? result.payload?.id).padStart(6, "0")}` : "");
 
   return {
     success: true,
-    data: newGrievance,
-    message: "Your grievance has been securely submitted to HR.",
+    refNo,
+    message: result.message || "Your grievance has been submitted to HR.",
   };
-}
-
-function formatFileSize(bytes) {
-  if (typeof bytes === "string") return bytes;
-  if (!bytes || bytes === 0) return "0 KB";
-  const k = 1024;
-  const sizes = ["Bytes", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
 }

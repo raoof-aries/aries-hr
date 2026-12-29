@@ -856,3 +856,35 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* API integration additions */
+.status-rejected {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid rgba(185, 28, 28, 0.22);
+}
+
+a.grievance-history-attachment-pill {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.grievance-history-attachment-pill:hover {
+  border-color: rgba(15, 122, 103, 0.4);
+  background: #f0fdfa;
+}
+
+.grievance-inline-retry {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #0f7a67;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.grievance-capitalize {
+  text-transform: capitalize;
+}
