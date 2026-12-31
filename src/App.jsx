@@ -11,6 +11,7 @@ import CPE from "./pages/CPE/CPE";
 import EffismLite from "./pages/EffismLite/EffismLite";
 import FeatureUnderDevelopment from "./pages/FeatureUnderDevelopment/FeatureUnderDevelopment";
 import EffismLocking from "./pages/EffismLocking/EffismLocking";
+import CheckIn from "./pages/CheckIn/CheckIn";
 import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
 import Layout from "./components/Layout/Layout";
 import MobileOnlyWrapper from "./components/MobileOnlyWrapper/MobileOnlyWrapper";
@@ -253,6 +254,14 @@ function AppRoutes() {
         element={
           <ProtectedAppRoute>
             <BreakTimeLog />
+          </ProtectedAppRoute>
+        }
+      />
+      <Route
+        path="/check-in"
+        element={
+          <ProtectedAppRoute>
+            <CheckIn />
           </ProtectedAppRoute>
         }
       />

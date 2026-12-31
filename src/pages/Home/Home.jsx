@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { LuScanLine } from "react-icons/lu";
 import { useAuth } from "../../context/AuthContext";
 import {
   BREAK_STATUS_UPDATED_EVENT,
@@ -39,7 +40,7 @@ export default function Home() {
   );
   const { user } = useAuth();
   const isRegularUser = getIsRegularUser(user);
-  const implementedModuleIds = new Set(["break", "salary", "effism-lite", "time-tracker", "incentive", "hospital-assistance", "purchase-approval", "cpe"]);
+  const implementedModuleIds = new Set(["break", "check-in", "salary", "effism-lite", "time-tracker", "incentive", "hospital-assistance", "purchase-approval", "cpe"]);
   const showOffTypeField = dayType === "off";
   const showLeaveTypeField = dayType === "leave";
 
@@ -141,6 +142,16 @@ export default function Home() {
         ? "rgba(198, 69, 69, 0.16)"
         : "rgba(1, 67, 66, 0.14)",
       cardTone: isOnBreak ? "warning" : null,
+    },
+    {
+      id: "check-in",
+      title: "Check-in",
+      description: "Scan a QR code to check in",
+      route: "/check-in",
+      icon: <LuScanLine size={24} />,
+      bgColor: "#E6F3EF",
+      iconColor: "#0F7A67",
+      shadowColor: "rgba(1, 67, 66, 0.14)",
     },
     ...(user?.usertype === 1 || user?.usertype === 2 ? [{
       id: "effism-lite",

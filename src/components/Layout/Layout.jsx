@@ -448,6 +448,7 @@ export default function Layout({ children }) {
       "/effism-locking": "Effism Locking",
       "/effism-lite": "EFFISM Lite",
       "/break-time-log": "Break Time Log",
+      "/check-in": "Check-in",
       "/time-tracker": "Time Tracker",
       "/purchase-approval": "Purchase Approval",
       "/purchase-approval/pending": "Pending Approvals",

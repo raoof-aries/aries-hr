@@ -105,6 +105,7 @@ function wait(duration) {
 
 export default function QrScannerModal({
   isOpen,
+  inline = false,
   errorMessage,
   onClose,
   onDetected,
@@ -400,6 +401,110 @@ export default function QrScannerModal({
     return null;
   }
 
+  const scannerBody = (
+    <div className={inline ? "qrScannerInline" : "qrScannerModalBody"}>
+      <div className="qrScannerViewport">
+        <video
+          ref={videoRef}
+          className="qrScannerVideo"
+          autoPlay
+          muted
+          playsInline
+        />
+        <div className="qrScannerFrame" aria-hidden="true">
+          <span className="qrScannerFrameCorner qrScannerFrameCornerTopLeft"></span>
+          <span className="qrScannerFrameCorner qrScannerFrameCornerTopRight"></span>
+          <span className="qrScannerFrameCorner qrScannerFrameCornerBottomLeft"></span>
+          <span className="qrScannerFrameCorner qrScannerFrameCornerBottomRight"></span>
+        </div>
+        {scannerPhase !== "scanning" && (
+          <div className="qrScannerPermissionPanel">
+            <div className="qrScannerPermissionIcon" aria-hidden="true">
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M23 7l-7 5 7 5V7z"></path>
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+              </svg>
+            </div>
+            <h3 className="qrScannerPermissionTitle">Allow Camera Access</h3>
+            <p className="qrScannerPermissionText">
+              {scannerPhase === "requesting"
+                ? "Opening camera access. If your browser shows a native permission popup, choose Allow to continue."
+                : permissionState === "denied"
+                  ? "Camera was already blocked for this site. Enable it in the browser site settings, then come back here."
+                  : scannerPhase === "ready"
+                    ? "Tap the button below to open the browser's camera permission prompt. This is more reliable than requesting camera access automatically on page load."
+                  : "Trying to open the camera directly. If it does not start, use the button below."}
+            </p>
+            <button
+              type="button"
+              className="breakTimeModalPrimaryButton qrScannerPermissionButton"
+              onClick={handleRetryCamera}
+              disabled={isStartingCamera}
+            >
+              {isStartingCamera
+                ? "Opening Camera..."
+                : scannerPhase === "ready"
+                  ? "Open Camera"
+                  : "Retry Camera Access"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="qrScannerDetails">
+        <p className="qrScannerHint">
+          {scannerPhase === "scanning"
+            ? "Hold your phone steady and keep the full QR visible."
+            : scannerPhase === "requesting"
+              ? "Waiting for the browser's native camera permission popup."
+              : scannerPhase === "ready"
+                ? "Open the camera from this dialog so the permission request happens from a direct user action."
+              : "The popup appears only when the browser is allowed to ask for camera access on this site."}
+        </p>
+        {(cameraError || errorMessage) && (
+          <div className="breakTimeModalMessage breakTimeModalMessageError">
+            {cameraError || errorMessage}
+          </div>
+        )}
+        {!inline && scannerPhase !== "scanning" && (
+          <button
+            type="button"
+            className="breakTimeModalSecondaryButton"
+            onClick={handleRetryCamera}
+            disabled={isStartingCamera}
+          >
+            {scannerPhase === "ready"
+              ? "Open Camera"
+              : "Retry Camera Access"}
+          </button>
+        )}
+        {!inline && (
+          <button
+            type="button"
+            className="breakTimeModalSecondaryButton"
+            onClick={handleClose}
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  // Inline: rendered as part of a page instead of in a popup.
+  if (inline) {
+    return scannerBody;
+  }
+
   const modalContent = (
     <div className="breakTimeModalOverlay" onClick={handleClose}>
       <div
@@ -435,100 +540,7 @@ export default function QrScannerModal({
           </button>
         </div>
 
-        <div className="qrScannerModalBody">
-          <div className="qrScannerViewport">
-            <video
-              ref={videoRef}
-              className="qrScannerVideo"
-              autoPlay
-              muted
-              playsInline
-            />
-            <div className="qrScannerFrame" aria-hidden="true">
-              <span className="qrScannerFrameCorner qrScannerFrameCornerTopLeft"></span>
-              <span className="qrScannerFrameCorner qrScannerFrameCornerTopRight"></span>
-              <span className="qrScannerFrameCorner qrScannerFrameCornerBottomLeft"></span>
-              <span className="qrScannerFrameCorner qrScannerFrameCornerBottomRight"></span>
-            </div>
-            {scannerPhase !== "scanning" && (
-              <div className="qrScannerPermissionPanel">
-                <div className="qrScannerPermissionIcon" aria-hidden="true">
-                  <svg
-                    width="28"
-                    height="28"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M23 7l-7 5 7 5V7z"></path>
-                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-                  </svg>
-                </div>
-                <h3 className="qrScannerPermissionTitle">Allow Camera Access</h3>
-                <p className="qrScannerPermissionText">
-                  {scannerPhase === "requesting"
-                    ? "Opening camera access. If your browser shows a native permission popup, choose Allow to continue."
-                    : permissionState === "denied"
-                      ? "Camera was already blocked for this site. Enable it in the browser site settings, then come back here."
-                      : scannerPhase === "ready"
-                        ? "Tap the button below to open the browser's camera permission prompt. This is more reliable than requesting camera access automatically on page load."
-                      : "Trying to open the camera directly. If it does not start, use the button below."}
-                </p>
-                <button
-                  type="button"
-                  className="breakTimeModalPrimaryButton qrScannerPermissionButton"
-                  onClick={handleRetryCamera}
-                  disabled={isStartingCamera}
-                >
-                  {isStartingCamera
-                    ? "Opening Camera..."
-                    : scannerPhase === "ready"
-                      ? "Open Camera"
-                      : "Retry Camera Access"}
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="qrScannerDetails">
-            <p className="qrScannerHint">
-              {scannerPhase === "scanning"
-                ? "Hold your phone steady and keep the full QR visible."
-                : scannerPhase === "requesting"
-                  ? "Waiting for the browser's native camera permission popup."
-                  : scannerPhase === "ready"
-                    ? "Open the camera from this dialog so the permission request happens from a direct user action."
-                  : "The popup appears only when the browser is allowed to ask for camera access on this site."}
-            </p>
-            {(cameraError || errorMessage) && (
-              <div className="breakTimeModalMessage breakTimeModalMessageError">
-                {cameraError || errorMessage}
-              </div>
-            )}
-            {scannerPhase !== "scanning" && (
-              <button
-                type="button"
-                className="breakTimeModalSecondaryButton"
-                onClick={handleRetryCamera}
-                disabled={isStartingCamera}
-              >
-                {scannerPhase === "ready"
-                  ? "Open Camera"
-                  : "Retry Camera Access"}
-              </button>
-            )}
-            <button
-              type="button"
-              className="breakTimeModalSecondaryButton"
-              onClick={handleClose}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
+        {scannerBody}
       </div>
     </div>
   );

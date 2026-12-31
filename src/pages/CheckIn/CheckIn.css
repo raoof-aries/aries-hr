@@ -1,0 +1,227 @@
+.checkInPage {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.checkInCard {
+  overflow: hidden;
+  border-radius: 26px;
+  border: 1px solid rgba(1, 67, 66, 0.1);
+  background: var(--bg-primary);
+  box-shadow: 0 12px 28px rgba(1, 67, 66, 0.08);
+}
+
+.checkInTitle {
+  font-size: var(--fs-heading);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.checkInBody {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+
+/* Scanner */
+.checkInScanner {
+  padding: 18px;
+}
+
+.checkInScanner .checkInTitle {
+  margin-bottom: 14px;
+}
+
+.checkInScanner .qrScannerViewport {
+  aspect-ratio: auto;
+  height: clamp(300px, 52dvh, 480px);
+}
+
+.checkInTestReset {
+  justify-self: center;
+  padding: 10px 14px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Check-in */
+.checkInConfirmHero {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 36px 20px 12px;
+  text-align: center;
+}
+
+.checkInConfirmIcon {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 26px;
+  background: #e6f3ef;
+  color: #0f7a67;
+}
+
+.checkInDetails {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 4px;
+  border-radius: 16px;
+  background: var(--bg-secondary);
+}
+
+.checkInDetails dt {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.checkInDetails dd {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.checkInDetails .checkInCode {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.checkInError {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.08);
+  color: #b91c1c;
+  font-size: var(--fs-body-sm);
+  font-weight: 600;
+}
+
+.checkInButton {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-size: var(--fs-body-lg);
+  font-weight: 700;
+  text-align: center;
+}
+
+.checkInButtonPrimary {
+  background: var(--check-in-action, var(--apple-blue));
+  color: #ffffff;
+}
+
+.checkInButtonSecondary {
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.checkInButton:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.checkInButton:focus-visible,
+.checkInTestReset:focus-visible {
+  outline: 3px solid #0f7a67;
+  outline-offset: 2px;
+}
+
+/* Result themes */
+.checkInResult--ceo {
+  --check-in-hero: linear-gradient(160deg, #012b2a, #014342);
+  --check-in-ink: #f3d58a;
+  --check-in-icon-bg: #e3bc5c;
+  --check-in-icon: #012b2a;
+  --check-in-badge-bg: #e3bc5c;
+  --check-in-badge: #012b2a;
+  border-color: #e3bc5c;
+}
+
+.checkInResult--reserved {
+  --check-in-hero: #e3eefa;
+  --check-in-ink: #123f6d;
+  --check-in-icon-bg: #1a5a99;
+  --check-in-icon: #ffffff;
+  --check-in-badge-bg: #1a5a99;
+  --check-in-badge: #ffffff;
+  --check-in-action: #1a5a99;
+}
+
+.checkInResult--normal {
+  --check-in-hero: #dff3ec;
+  --check-in-ink: #014342;
+  --check-in-icon-bg: #0f7a67;
+  --check-in-icon: #ffffff;
+  --check-in-badge-bg: #0f7a67;
+  --check-in-badge: #ffffff;
+  --check-in-action: #0f7a67;
+}
+
+.checkInResult--already {
+  --check-in-hero: #fff0dc;
+  --check-in-ink: #6b3d00;
+  --check-in-icon-bg: #e68900;
+  --check-in-icon: #ffffff;
+  --check-in-badge-bg: #ffffff;
+  --check-in-badge: #6b3d00;
+}
+
+.checkInResultHero {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 44px 20px 36px;
+  background: var(--check-in-hero);
+  text-align: center;
+}
+
+.checkInResultIcon {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--check-in-icon-bg);
+  color: var(--check-in-icon);
+  animation: checkInPop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.checkInResultTitle {
+  font-size: var(--fs-display-sm);
+  font-weight: 700;
+  color: var(--check-in-ink);
+}
+
+.checkInResultBadge {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--check-in-badge-bg);
+  color: var(--check-in-badge);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+@keyframes checkInPop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkInResultIcon {
+    animation: none;
+  }
+}
