@@ -69,8 +69,8 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: bodyText,
-    icon: payload.icon || "/hrms/icons/icon-192.png",
-    badge: payload.badge || "/hrms/icons/icon-192.png",
+    icon: payload.icon || "/hrms1/icons/icon-192.png",
+    badge: payload.badge || "/hrms1/icons/icon-192.png",
     data: {
       url: targetUrl,
       iconType,
@@ -122,7 +122,7 @@ self.addEventListener("notificationclick", (event) => {
     const cleanPath = rawTarget
       .replace(/^\/(hrms|hrms[0-9]*|hrms)/, "")
       .replace(/^\/?/, "/");
-    targetUrl = `/hrms${cleanPath}`;
+    targetUrl = `/hrms1${cleanPath}`;
   }
 
   event.waitUntil(
@@ -131,7 +131,7 @@ self.addEventListener("notificationclick", (event) => {
       .then((windowClients) => {
         // If there's an existing app window open, focus it and notify navigation
         for (const client of windowClients) {
-          if (client.url && client.url.includes("/hrms") && "focus" in client) {
+          if (client.url && client.url.includes("/hrms1") && "focus" in client) {
             client.postMessage({
               type: "NAVIGATE_TO",
               url: targetUrl,
